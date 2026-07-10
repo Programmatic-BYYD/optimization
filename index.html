@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>In-App</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Оптимизация рекламной кампании In-app</h1>
+        <p>
+          Инструмент автоматической очистки трафика по выгрузкам DSP и Яндекс
+          Метрики.
+        </p>
+      </header>
+
+      <div class="grid">
+        <!-- ЛЕВАЯ ПАНЕЛЬ НАСТРОЕК (Компактная) -->
+        <div class="sidebar">
+          <div class="card">
+            <h2>1. Загрузка и Настройка</h2>
+            <div class="form-group">
+              <label>Выгрузка из Яндекс Метрики</label>
+              <input type="file" id="metrikaFile" accept=".csv, .xlsx, .xls" />
+              <div id="metrikaStatus" class="file-status">
+                Выбрать файл Метрики
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Выгрузка из DSP платформы</label>
+              <input type="file" id="dspFile" accept=".csv, .xlsx, .xls" />
+              <div id="dspStatus" class="file-status">Выбрать файл DSP</div>
+            </div>
+            <div
+              class="form-group"
+              style="
+                margin-top: 15px;
+                padding-top: 15px;
+                border-top: 1px dashed var(--border);
+              "
+            >
+              <label for="sourceValue">Имя источника в UTM Source:</label>
+              <input type="text" id="sourceValue" value="byyd" />
+            </div>
+            <div class="form-group">
+              <label for="appIdLocation">Где указан макрос {APP_ID}?</label>
+              <select id="appIdLocation">
+                <option value="auto">Искать автоматически</option>
+                <option value="UTM Term">UTM Term</option>
+                <option value="UTM Campaign">UTM Campaign</option>
+                <option value="UTM Content">UTM Content</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>2. Критерии качества (План)</h2>
+            <div class="form-group">
+              <label for="maxBounce">Макс. отказы (%)</label>
+              <select id="maxBounce">
+                <option value="20">20</option>
+                <option value="30">30</option>
+                <option value="40" selected>40</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="minDepth">Мин. глубина просмотра</label>
+              <input
+                type="number"
+                id="minDepth"
+                value="1.0"
+                step="0.1"
+                min="1"
+              />
+            </div>
+
+            <div
+              style="
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+                margin-bottom: 14px;
+              "
+            >
+              <div>
+                <label for="minTime">Мин. время</label>
+                <input
+                  type="text"
+                  id="minTime"
+                  value="01:00"
+                  placeholder="ММ:СС"
+                />
+              </div>
+              <div>
+                <label for="maxTime">Макс. время</label>
+                <input
+                  type="text"
+                  id="maxTime"
+                  value="05:00"
+                  placeholder="ММ:СС"
+                />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="maxRobots">Макс. роботность (%)</label>
+              <input type="number" id="maxRobots" value="5" min="0" max="100" />
+            </div>
+
+            <div style="display: flex; gap: 10px">
+              <button id="processBtn" disabled style="flex: 2">
+                Рассчитать
+              </button>
+              <button
+                id="clearBtn"
+                class="btn-clear"
+                style="display: none; flex: 1"
+              >
+                Очистить
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- РАСШИРЕННАЯ ТАБЛИЦА СТАТИСТИКИ -->
+        <div class="main-content">
+          <div class="card">
+            <h2>Сводная статистика по приложениям</h2>
+            <div class="table-wrapper">
+              <table id="resultTable">
+                <thead>
+                  <tr>
+                    <th rowspan="2" style="width: 30%">
+                      APP ID / Название приложения
+                    </th>
+                    <th rowspan="2">Визиты<br /><small>(Факт)</small></th>
+                    <th rowspan="2">Посетители<br /><small>(Факт)</small></th>
+                    <th colspan="2" class="text-center">Отказы</th>
+                    <th colspan="2" class="text-center">Глубина</th>
+                    <th colspan="2" class="text-center">Время на сайте</th>
+                    <th colspan="2" class="text-center">Роботность</th>
+                    <th rowspan="2" style="width: 100px">Статус</th>
+                  </tr>
+                  <tr>
+                    <th class="sub-th">Факт</th>
+                    <th class="sub-th plan-th">План</th>
+                    <th class="sub-th">Факт</th>
+                    <th class="sub-th plan-th">План</th>
+                    <th class="sub-th">Факт</th>
+                    <th class="sub-th plan-th">План</th>
+                    <th class="sub-th">Факт</th>
+                    <th class="sub-th plan-th">План</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td colspan="12" class="empty-state">
+                      Загрузите файлы Метрики и DSP платформы для отображения
+                      детального аналитического отчета.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- БЛОК СТАТИСТИКИ (Счетчики) -->
+      <div class="summary-stats">
+        <div class="stat-box text-color">
+          Всего найдено: <strong id="statTotal">0</strong>
+        </div>
+        <div
+          class="stat-box text-success"
+          style="border-left: 4px solid var(--success)"
+        >
+          White-list: <strong id="statWhite">0</strong>
+        </div>
+        <div
+          class="stat-box text-danger"
+          style="border-left: 4px solid var(--danger)"
+        >
+          Black-list: <strong id="statBlack">0</strong>
+        </div>
+      </div>
+
+      <!-- БЛОК РЕЗУЛЬТАТОВ -->
+      <div class="lists-output">
+        <div class="card border-success" style="margin-bottom: 0">
+          <div class="card-header">
+            <h3 class="text-success">White-list (Оставить)</h3>
+          </div>
+          <div class="list-grid">
+            <div>
+              <div class="area-label">
+                <span>APP ID</span>
+                <button class="copy-btn" onclick="copyText('whiteListArea')">
+                  Копировать
+                </button>
+              </div>
+              <textarea
+                id="whiteListArea"
+                readonly
+                placeholder="Список одобренных ID..."
+              ></textarea>
+            </div>
+            <div>
+              <div class="area-label">
+                <span>Bundles</span>
+                <button class="copy-btn" onclick="copyText('whiteBundleArea')">
+                  Копировать
+                </button>
+              </div>
+              <textarea
+                id="whiteBundleArea"
+                readonly
+                placeholder="Список одобренных бандлов..."
+              ></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="card border-danger" style="margin-bottom: 0">
+          <div class="card-header">
+            <h3 class="text-danger">Black-list (Исключить)</h3>
+          </div>
+          <div class="list-grid">
+            <div>
+              <div class="area-label">
+                <span>APP ID</span>
+                <button class="copy-btn" onclick="copyText('blackListArea')">
+                  Копировать
+                </button>
+              </div>
+              <textarea
+                id="blackListArea"
+                readonly
+                placeholder="Список заблокированных ID..."
+              ></textarea>
+            </div>
+            <div>
+              <div class="area-label">
+                <span>Bundles</span>
+                <button class="copy-btn" onclick="copyText('blackBundleArea')">
+                  Копировать
+                </button>
+              </div>
+              <textarea
+                id="blackBundleArea"
+                readonly
+                placeholder="Список заблокированных бандлов..."
+              ></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>
