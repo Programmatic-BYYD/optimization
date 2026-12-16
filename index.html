@@ -18,7 +18,7 @@
       </header>
 
       <div class="grid">
-        <!-- ЛЕВАЯ ПАНЕЛЬ НАСТРОЕК (Компактная) -->
+        <!-- ЛЕВАЯ ПАНЕЛЬ НАСТРОЕК -->
         <div class="sidebar">
           <div class="card">
             <h2>1. Загрузка и Настройка</h2>
@@ -58,6 +58,17 @@
 
           <div class="card">
             <h2>2. Критерии качества (План)</h2>
+            <div class="form-group">
+              <label for="minClickToVisit">Мин. дохождение в визит (%)</label>
+              <input
+                type="number"
+                id="minClickToVisit"
+                value="30"
+                min="0"
+                max="100"
+                step="1"
+              />
+            </div>
             <div class="form-group">
               <label for="maxBounce">Макс. отказы (%)</label>
               <select id="maxBounce">
@@ -134,10 +145,12 @@
               <table id="resultTable">
                 <thead>
                   <tr>
-                    <th rowspan="2" style="width: 30%">
+                    <th rowspan="2" style="width: 26%">
                       APP ID / Название приложения
                     </th>
-                    <th rowspan="2">Визиты<br /><small>(Факт)</small></th>
+                    <th rowspan="2">Клики<br /><small>(DSP)</small></th>
+                    <th rowspan="2">Визиты<br /><small>(Метрика)</small></th>
+                    <th colspan="2" class="text-center">Дохождение</th>
                     <th rowspan="2">Посетители<br /><small>(Факт)</small></th>
                     <th colspan="2" class="text-center">Отказы</th>
                     <th colspan="2" class="text-center">Глубина</th>
@@ -154,11 +167,13 @@
                     <th class="sub-th plan-th">План</th>
                     <th class="sub-th">Факт</th>
                     <th class="sub-th plan-th">План</th>
+                    <th class="sub-th">Факт</th>
+                    <th class="sub-th plan-th">План</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td colspan="12" class="empty-state">
+                    <td colspan="15" class="empty-state">
                       Загрузите файлы Метрики и DSP платформы для отображения
                       детального аналитического отчета.
                     </td>
