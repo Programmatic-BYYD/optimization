@@ -75,7 +75,6 @@ function loadExcelOrCsv(event, type) {
                 const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1 });
                 
                 if (type === 'metrika') {
-                    // Ищем настоящую шапку таблицы (где есть и UTM, и Визиты)
                     let headerIdx = matrix.findIndex(row => {
                         const hasUTM = row.some(c => String(c).toLowerCase().includes('utm'));
                         const hasMetric = row.some(c => {
@@ -104,13 +103,12 @@ function loadExcelOrCsv(event, type) {
                     metrikaIndices.time = headerRow.findIndex(h => h.includes('время'));
                     metrikaIndices.robots = headerRow.findIndex(h => h.includes('робот'));
 
-                    // ---> РЕШЕНИЕ ПРОБЛЕМЫ ОБЪЕДИНЕННЫХ ЯЧЕЕК (Forward Fill) <---
+                    // Протяжка объединенных ячеек (Forward Fill)
                     let lastVals = {};
                     for (let i = headerIdx + 1; i < matrix.length; i++) {
                         let row = matrix[i];
                         if (!row || row.length === 0) continue;
                         
-                        // Пропускаем строку "Итого", чтобы она не попала в протяжку
                         let firstCellStr = String(row[metrikaIndices.source] || '').toLowerCase();
                         if (firstCellStr.includes('итого')) continue;
 
@@ -126,14 +124,13 @@ function loadExcelOrCsv(event, type) {
                             if (idx !== -1) {
                                 let val = String(row[idx] || '').trim();
                                 if (val !== '') {
-                                    lastVals[idx] = val; // Запоминаем значение
+                                    lastVals[idx] = val;
                                 } else if (lastVals[idx]) {
-                                    row[idx] = lastVals[idx]; // "Протягиваем" вниз, если ячейка пустая
+                                    row[idx] = lastVals[idx];
                                 }
                             }
                         });
                     }
-                    // ---> КОНЕЦ ФИКСА ОБЪЕДИНЕННЫХ ЯЧЕЕК <---
 
                     window.allMetrikaMatrix = matrix; 
                     const tempFiltered = filterMetrikaRows(matrix);
@@ -164,13 +161,27 @@ function loadExcelOrCsv(event, type) {
                     if (appId) {
                         const nameKey = Object.keys(r).find(k => k.includes('Name') || k.includes('Название')) || 'Name';
                         const bundleKey = Object.keys(r).find(k => k.includes('Bundle') || k.includes('Пакет')) || 'Bundle';
+                        const clicksKey = Object.keys(r).find(k => {
+                            const ck = k.toLowerCase().trim();
+                            return ck === 'clicks' || ck === 'клики' || ck.includes('click');
+                        });
                         
                         const cleanId = String(appId).trim();
-                        dspAppMap.set(cleanId.toLowerCase(), {
-                            originalId: cleanId,
-                            name: r[nameKey] || 'Без названия',
-                            bundle: r[bundleKey] || ''
-                        });
+                        const lowerId = cleanId.toLowerCase();
+                        const rowClicks = clicksKey ? (parseInt(String(r[clicksKey]).replace(/\s+/g, ''), 10) || 0) : 0;
+
+                        if (dspAppMap.has(lowerId)) {
+                            // Если приложение встречается в нескольких строках DSP, суммируем клики
+                            const existing = dspAppMap.get(lowerId);
+                            existing.clicks += rowClicks;
+                        } else {
+                            dspAppMap.set(lowerId, {
+                                originalId: cleanId,
+                                name: r[nameKey] || 'Без названия',
+                                bundle: r[bundleKey] || '',
+                                clicks: rowClicks
+                            });
+                        }
                     }
                 });
                 statusEl.textContent = `✓ DSP: ${dspAppMap.size} приложений`;
@@ -336,12 +347,14 @@ function renderTable() {
     const tbody = document.querySelector('#resultTable tbody');
     tbody.innerHTML = '';
 
+    const planClickToVisitInput = document.getElementById('minClickToVisit').value;
     const planBounceInput = document.getElementById('maxBounce').value;
     const planDepthInput = document.getElementById('minDepth').value;
     const planTimeInput = document.getElementById('minTime').value;
     const planMaxTimeInput = document.getElementById('maxTime').value;
     const planRobotsInput = document.getElementById('maxRobots').value;
 
+    const minClickToVisit = parseFloat(planClickToVisitInput) || 0;
     const maxBounce = parseFloat(planBounceInput);
     const minDepth = parseFloat(planDepthInput);
     const minTimeSec = parseTimeToSeconds(planTimeInput);
@@ -360,23 +373,29 @@ function renderTable() {
 
         totalCount++;
 
+        const appMeta = dspAppMap.get(appId.toLowerCase()) || { name: 'Неизвестно', bundle: '', clicks: 0 };
+        const clicks = appMeta.clicks || 0;
+
+        // Расчет дохождения из кликов в визиты (%)
+        const hasClicks = clicks > 0;
+        const clickToVisitPct = hasClicks ? Math.round((data.visits / clicks) * 1000) / 10 : null;
+        const isClickToVisitOk = hasClicks ? (clickToVisitPct >= minClickToVisit) : true;
+
         const finalBounce = Math.round(data.totalBounce / data.visits);
         const finalDepth = Math.round((data.totalDepth / data.visits) * 100) / 100;
-        const finalRobots = Math.round(data.totalRobots / data.visits) * 10 / 10;
+        const finalRobots = Math.round((data.totalRobots / data.visits) * 10) / 10;
         const finalTimeSec = Math.round(data.totalTimeSec / data.visits);
 
         const m = String(Math.floor(finalTimeSec / 60)).padStart(2, '0');
         const s = String(finalTimeSec % 60).padStart(2, '0');
         const finalTimeStr = `${m}:${s}`;
 
-        const appMeta = dspAppMap.get(appId.toLowerCase()) || { name: 'Неизвестно', bundle: '' };
-
         const isBounceOk = finalBounce <= maxBounce;
         const isDepthOk = finalDepth >= minDepth;
         const isTimeOk = finalTimeSec >= minTimeSec && finalTimeSec <= maxTimeSec;
         const isRobotsOk = finalRobots <= maxRobots;
 
-        const isPassed = isBounceOk && isDepthOk && isTimeOk && isRobotsOk;
+        const isPassed = isClickToVisitOk && isBounceOk && isDepthOk && isTimeOk && isRobotsOk;
 
         if (isPassed) {
             whiteList.push(appId);
@@ -392,7 +411,12 @@ function renderTable() {
                 <strong>${appMeta.name}</strong>
                 <span class="app-meta">ID: ${appId} | ${appMeta.bundle || '—'}</span>
             </td>
+            <td class="text-center">${hasClicks ? clicks : '—'}</td>
             <td class="text-center">${data.visits}</td>
+            <td class="${hasClicks ? (isClickToVisitOk ? 'text-success' : 'text-danger') : ''} text-center">
+                <strong>${hasClicks ? clickToVisitPct + '%' : '—'}</strong>
+            </td>
+            <td class="plan-td text-center">≥ ${planClickToVisitInput}%</td>
             <td class="text-center">${metrikaIndices.users !== -1 ? data.users : '—'}</td>
             <td class="${isBounceOk ? 'text-success' : 'text-danger'} text-center"><strong>${finalBounce}%</strong></td>
             <td class="plan-td text-center">${planBounceInput}%</td>
@@ -413,7 +437,7 @@ function renderTable() {
     }
 
     if (totalCount === 0) {
-        tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 30px; color: var(--danger);">Нет данных для отображения. Проверьте настройки или файлы.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="15" style="text-align: center; padding: 30px; color: var(--danger);">Нет данных для отображения. Проверьте настройки или файлы.</td></tr>`;
     }
 
     document.getElementById('statTotal').textContent = totalCount;
@@ -448,7 +472,7 @@ function clearAll() {
     document.getElementById('processBtn').disabled = true;
     document.getElementById('clearBtn').style.display = 'none';
     
-    document.querySelector('#resultTable tbody').innerHTML = `<tr><td colspan="12" class="empty-state">Загрузите файлы Метрики и DSP платформы для отображения детального аналитического отчета.</td></tr>`;
+    document.querySelector('#resultTable tbody').innerHTML = `<tr><td colspan="15" class="empty-state">Загрузите файлы Метрики и DSP платформы для отображения детального аналитического отчета.</td></tr>`;
     document.getElementById('whiteListArea').value = '';
     document.getElementById('whiteBundleArea').value = '';
     document.getElementById('blackListArea').value = '';
